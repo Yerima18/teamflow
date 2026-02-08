@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Plus } from "lucide-react";
+import { Plus, X } from "lucide-react";
 import { Modal, ModalField, inputClass } from "@/components/ui/modal";
 import toast from "react-hot-toast";
 
@@ -40,11 +40,20 @@ export function CalendarPage({ events, onRefresh }: CalendarPageProps) {
     return events.filter((e) => e.date?.slice(0, 10) === dateStr);
   };
 
-  // Events for the current month (for mobile list view)
   const monthEvents = events.filter((e) => {
     const d = new Date(e.date);
     return d.getMonth() === month && d.getFullYear() === year;
   }).sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+
+  const deleteEvent = async (id: string) => {
+    try {
+      await fetch(`/api/events?id=${id}`, { method: "DELETE" });
+      onRefresh();
+      toast.success("Event deleted");
+    } catch {
+      toast.error("Failed to delete event");
+    }
+  };
 
   return (
     <div>
@@ -54,15 +63,9 @@ export function CalendarPage({ events, onRefresh }: CalendarPageProps) {
           {MONTH_NAMES[month]} {year}
         </h3>
         <div className="flex items-center gap-2 flex-wrap">
-          <button onClick={() => setCurrentDate(new Date(year, month - 1, 1))} className="px-3 py-1.5 text-sm rounded-md border border-surface-200 dark:border-dark-150 text-gray-500 hover:bg-surface-150 dark:hover:bg-dark-100 transition-colors">
-            ←
-          </button>
-          <button onClick={() => setCurrentDate(new Date())} className="px-3 py-1.5 text-sm rounded-md border border-surface-200 dark:border-dark-150 text-gray-500 hover:bg-surface-150 dark:hover:bg-dark-100 transition-colors">
-            Today
-          </button>
-          <button onClick={() => setCurrentDate(new Date(year, month + 1, 1))} className="px-3 py-1.5 text-sm rounded-md border border-surface-200 dark:border-dark-150 text-gray-500 hover:bg-surface-150 dark:hover:bg-dark-100 transition-colors">
-            →
-          </button>
+          <button onClick={() => setCurrentDate(new Date(year, month - 1, 1))} className="px-3 py-1.5 text-sm rounded-md border border-surface-200 dark:border-dark-150 text-gray-500 hover:bg-surface-150 dark:hover:bg-dark-100 transition-colors">←</button>
+          <button onClick={() => setCurrentDate(new Date())} className="px-3 py-1.5 text-sm rounded-md border border-surface-200 dark:border-dark-150 text-gray-500 hover:bg-surface-150 dark:hover:bg-dark-100 transition-colors">Today</button>
+          <button onClick={() => setCurrentDate(new Date(year, month + 1, 1))} className="px-3 py-1.5 text-sm rounded-md border border-surface-200 dark:border-dark-150 text-gray-500 hover:bg-surface-150 dark:hover:bg-dark-100 transition-colors">→</button>
           <button onClick={() => setShowAddEvent(true)} className="px-3 py-1.5 text-sm rounded-md bg-brand-400 hover:bg-brand-500 text-white font-medium flex items-center gap-1 transition-colors">
             <Plus size={14} /> Event
           </button>
@@ -81,8 +84,9 @@ export function CalendarPage({ events, onRefresh }: CalendarPageProps) {
               <div key={i} className={`bg-white dark:bg-dark-0 min-h-[100px] p-2 transition-colors hover:bg-surface-50 dark:hover:bg-dark-50 ${d.other ? "opacity-30" : ""} ${isToday(d) ? "!bg-brand-400/5" : ""}`}>
                 <div className={`text-[13px] font-medium mb-1 ${isToday(d) ? "text-brand-400 font-bold" : "text-gray-500 dark:text-gray-400"}`}>{d.day}</div>
                 {dayEvents.map((ev) => (
-                  <div key={ev.id} className="text-[11px] px-1.5 py-0.5 rounded mb-0.5 truncate font-medium" style={{ background: ev.color + "22", color: ev.color, borderLeft: `3px solid ${ev.color}` }}>
-                    {ev.time} {ev.title}
+                  <div key={ev.id} className="group flex items-center gap-0.5 text-[11px] px-1.5 py-0.5 rounded mb-0.5 font-medium" style={{ background: ev.color + "22", color: ev.color, borderLeft: `3px solid ${ev.color}` }}>
+                    <span className="truncate flex-1">{ev.time} {ev.title}</span>
+                    <button onClick={() => deleteEvent(ev.id)} className="opacity-0 group-hover:opacity-100 hover:text-red-500 transition-all shrink-0 ml-0.5">×</button>
                   </div>
                 ))}
               </div>
@@ -93,7 +97,6 @@ export function CalendarPage({ events, onRefresh }: CalendarPageProps) {
 
       {/* Mobile: compact calendar + event list */}
       <div className="md:hidden">
-        {/* Mini calendar grid */}
         <div className="grid grid-cols-7 gap-px bg-surface-200 dark:bg-dark-150 border border-surface-200 dark:border-dark-150 rounded-xl overflow-hidden mb-5">
           {DAY_NAMES_SHORT.map((d, i) => (
             <div key={i} className="bg-surface-100 dark:bg-dark-100 py-2 text-center text-[10px] font-semibold uppercase tracking-wide text-gray-400">{d}</div>
@@ -116,7 +119,6 @@ export function CalendarPage({ events, onRefresh }: CalendarPageProps) {
           })}
         </div>
 
-        {/* Event list for the month */}
         <div>
           <h4 className="text-xs font-semibold uppercase tracking-wide text-gray-400 mb-3">Events this month</h4>
           {monthEvents.length === 0 ? (
@@ -130,6 +132,9 @@ export function CalendarPage({ events, onRefresh }: CalendarPageProps) {
                     <div className="text-[13px] font-semibold truncate">{ev.title}</div>
                     <div className="text-[11px] text-gray-400">{ev.date?.slice(0, 10)} · {ev.time}</div>
                   </div>
+                  <button onClick={() => deleteEvent(ev.id)} className="text-gray-300 hover:text-red-400 transition-colors shrink-0 p-1">
+                    <X size={14} />
+                  </button>
                 </div>
               ))}
             </div>
